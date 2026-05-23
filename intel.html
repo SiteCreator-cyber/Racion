@@ -1,0 +1,504 @@
+```html
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Конструктор идеального рациона на день</title>
+    <style>
+        :root {
+            --bg: #ffffff;
+            --text: #0a0a0a;
+            --gray: #f0f0f0;
+            --accent: #ff3b30;
+            --border: #e5e5e5;
+            --shadow: 0 10px 30px rgba(0,0,0,0.08);
+            --radius: 4px;
+            --transition: 0.3s cubic-bezier(0.25, 0.1, 0.25, 1);
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.4;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            cursor: default;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+        .cursor {
+            position: fixed; top: 0; left: 0; width: 10px; height: 10px;
+            background: var(--text); border-radius: 50%; pointer-events: none;
+            z-index: 10000; mix-blend-mode: difference;
+            transition: transform 0.1s ease, width 0.2s, height 0.2s; will-change: transform;
+        }
+        .cursor.hover { transform: scale(2.8); background: var(--accent); mix-blend-mode: normal; }
+        .bg-grid {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none; z-index: 0;
+            background-image: linear-gradient(rgba(0,0,0,0.02) 1px, transparent 1px),
+                              linear-gradient(90deg, rgba(0,0,0,0.02) 1px, transparent 1px);
+            background-size: 60px 60px; animation: gridMove 20s linear infinite;
+        }
+        @keyframes gridMove { 0%{background-position:0 0,0 0;} 100%{background-position:60px 60px,-60px 60px;} }
+        .shapes {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none; z-index: 1;
+        }
+        .shape {
+            position: absolute; opacity: 0.06; animation: floatShape 18s infinite ease-in-out;
+        }
+        .shape.square { width:80px; height:80px; border:3px solid var(--text); }
+        .shape.circle { width:100px; height:100px; border:3px solid var(--accent); border-radius:50%; }
+        .shape.triangle {
+            width:0; height:0; border-left:40px solid transparent;
+            border-right:40px solid transparent; border-bottom:80px solid var(--text);
+            background:none !important;
+        }
+        @keyframes floatShape {
+            0%,100%{transform:translate(0,0) rotate(0deg);}
+            25%{transform:translate(30px,-40px) rotate(90deg);}
+            50%{transform:translate(-20px,-80px) rotate(180deg);}
+            75%{transform:translate(10px,-20px) rotate(270deg);}
+        }
+        .container { max-width:1200px; margin:0 auto; padding:40px 20px 80px; position:relative; z-index:10; flex:1; }
+        .header {
+            display:flex; justify-content:space-between; align-items:flex-end;
+            border-bottom:3px solid var(--text); padding-bottom:25px; margin-bottom:60px;
+            animation: fadeInDown 0.8s ease-out;
+        }
+        @keyframes fadeInDown { from{opacity:0;transform:translateY(-30px);} to{opacity:1;transform:translateY(0);} }
+        .logo { font-size:2.4rem; font-weight:900; letter-spacing:-0.04em; text-transform:uppercase; display:flex; align-items:center; gap:8px; }
+        .logo span { color:var(--accent); font-size:2.8rem; display:inline-block; transition:transform 0.2s; }
+        .logo:hover span { transform:rotate(15deg) scale(1.1); }
+        .tagline { font-size:1rem; color:#666; text-transform:uppercase; letter-spacing:2px; font-weight:500; }
+        .hero {
+            text-align:left; max-width:700px; margin-bottom:80px;
+            animation: fadeInUp 0.8s 0.2s both;
+        }
+        @keyframes fadeInUp { from{opacity:0;transform:translateY(40px);} to{opacity:1;transform:translateY(0);} }
+        .hero h1 { font-size:clamp(3rem,6vw,5rem); font-weight:900; line-height:0.95; letter-spacing:-0.03em; margin-bottom:20px; }
+        .hero .accent-text { color:var(--accent); position:relative; display:inline-block; }
+        .hero .accent-text::after {
+            content:''; position:absolute; bottom:5px; left:0; width:100%; height:4px;
+            background:var(--accent); transform:scaleX(0); transform-origin:right; transition:transform 0.5s ease;
+        }
+        .hero:hover .accent-text::after { transform:scaleX(1); transform-origin:left; }
+        .hero p { font-size:1.2rem; color:#555; margin-bottom:30px; max-width:500px; }
+        .btn {
+            display:inline-block; background:var(--text); color:#fff; border:none;
+            padding:20px 36px; font-size:1.1rem; font-weight:700; text-transform:uppercase;
+            letter-spacing:2px; cursor:pointer; transition:all var(--transition); position:relative; overflow:hidden;
+        }
+        .btn:hover { background:var(--accent); transform:translateY(-3px); box-shadow:0 15px 30px rgba(255,59,48,0.3); }
+        .btn:active { transform:translateY(0); }
+
+        /* Основной конструктор */
+        .constructor {
+            display:none; grid-template-columns:1fr 380px; gap:40px; animation:fadeIn 0.5s ease;
+        }
+        .constructor.active { display:grid; }
+        @keyframes fadeIn { from{opacity:0;} to{opacity:1;} }
+
+        .catalog-panel {
+            background:#fff; border:2px solid var(--text); padding:30px; box-shadow:var(--shadow);
+            display:flex; flex-direction:column; gap:25px;
+        }
+        .search-box {
+            display:flex; border-bottom:2px solid var(--text); padding-bottom:10px; align-items:center;
+        }
+        .search-input {
+            flex:1; border:none; font-size:1.2rem; padding:10px 0; outline:none;
+            font-family:inherit; letter-spacing:0.5px;
+        }
+        .search-icon { font-size:1.5rem; margin-right:10px; color:var(--text); }
+        .category-tabs {
+            display:flex; flex-wrap:wrap; gap:8px;
+        }
+        .cat-tab {
+            background:none; border:2px solid var(--border); padding:8px 16px;
+            font-weight:700; text-transform:uppercase; letter-spacing:1px;
+            cursor:pointer; transition:all var(--transition); font-family:inherit; font-size:0.85rem;
+        }
+        .cat-tab.active { background:var(--text); color:#fff; border-color:var(--text); }
+        .cat-tab:hover:not(.active) { border-color:var(--text); }
+        .food-grid {
+            display:grid; grid-template-columns:repeat(auto-fill, minmax(160px,1fr)); gap:15px;
+            max-height:60vh; overflow-y:auto; padding-right:5px;
+        }
+        .food-card {
+            border:2px solid var(--border); padding:20px 12px; text-align:center;
+            cursor:pointer; transition:all 0.25s; background:#fff;
+            position:relative; animation: fadeUp 0.4s ease;
+        }
+        @keyframes fadeUp { from{opacity:0;transform:translateY(10px);} to{opacity:1;transform:translateY(0);} }
+        .food-card:hover { border-color:var(--text); transform:translateY(-4px); box-shadow:0 10px 25px rgba(0,0,0,0.08); }
+        .food-card:active { transform:scale(0.97); }
+        .food-card .icon { font-size:2.2rem; margin-bottom:8px; transition:transform 0.3s; }
+        .food-card:hover .icon { transform:scale(1.2); }
+        .food-name { font-weight:700; font-size:0.95rem; margin-bottom:4px; }
+        .food-kcal { font-size:0.8rem; color:#666; }
+        .food-card .add-indicator {
+            position:absolute; top:8px; right:8px; width:12px; height:12px;
+            background:var(--accent); border-radius:50%; opacity:0; transition:opacity 0.3s;
+        }
+        .food-card.in-meal .add-indicator { opacity:1; }
+
+        /* Правая панель */
+        .summary-panel {
+            background:#fff; border:2px solid var(--text); padding:35px;
+            box-shadow:var(--shadow); position:sticky; top:30px; height:fit-content;
+        }
+        .summary-title {
+            font-size:1.5rem; font-weight:900; text-transform:uppercase; letter-spacing:-0.02em;
+            border-bottom:3px solid var(--text); padding-bottom:12px; margin-bottom:25px;
+            display:flex; align-items:center; gap:8px;
+        }
+        .kcal-big { font-size:3.5rem; font-weight:900; line-height:1; margin-bottom:5px; transition:all 0.3s; }
+        .kcal-label { font-size:0.8rem; text-transform:uppercase; letter-spacing:2px; color:#888; margin-bottom:25px; }
+        .macro-item { margin-bottom:20px; }
+        .macro-header { display:flex; justify-content:space-between; font-weight:600; margin-bottom:6px; font-size:0.95rem; }
+        .macro-bar { height:8px; background:#f0f0f0; border-radius:4px; overflow:hidden; }
+        .macro-fill { height:100%; width:0%; transition:width 0.8s cubic-bezier(0.22, 0.61, 0.36, 1); }
+        .macro-fill.protein { background:#000; }
+        .macro-fill.fat { background:var(--accent); }
+        .macro-fill.carbs { background:#555; }
+        .meal-list { margin:20px 0; max-height:300px; overflow-y:auto; }
+        .meal-item {
+            display:flex; justify-content:space-between; align-items:center;
+            padding:10px 0; border-bottom:1px solid #f5f5f5;
+            animation: fadeSlide 0.4s ease;
+        }
+        @keyframes fadeSlide { from{opacity:0;transform:translateX(-10px);} to{opacity:1;transform:translateX(0);} }
+        .meal-item-name { font-weight:500; }
+        .meal-item-remove {
+            background:none; border:1px solid #ccc; width:24px; height:24px;
+            display:flex; align-items:center; justify-content:center; cursor:pointer;
+            font-weight:bold; transition:all 0.2s; border-radius:2px;
+        }
+        .meal-item-remove:hover { background:var(--accent); color:#fff; border-color:var(--accent); }
+        .copy-btn, .clear-btn {
+            background:none; border:2px solid var(--text); padding:12px 20px;
+            font-weight:700; text-transform:uppercase; letter-spacing:1px;
+            cursor:pointer; transition:all 0.3s; width:100%; margin-top:10px; font-family:inherit;
+        }
+        .copy-btn:hover, .clear-btn:hover { background:var(--text); color:#fff; }
+        .clear-btn { border-color:var(--accent); color:var(--accent); }
+        .clear-btn:hover { background:var(--accent); color:#fff; }
+
+        .footer {
+            text-align:center; padding:30px; border-top:2px solid #000;
+            font-size:0.9rem; color:#666; letter-spacing:0.5px; background:#fff; z-index:10;
+        }
+
+        @media (max-width:768px) {
+            .constructor { grid-template-columns:1fr; }
+            .summary-panel { position:static; }
+        }
+    </style>
+</head>
+<body>
+    <div class="cursor" id="cursor"></div>
+    <div class="bg-grid"></div>
+    <div class="shapes" id="shapes"></div>
+
+    <div class="container">
+        <header class="header">
+            <div class="logo">🍽️ Рацион<span>.</span></div>
+            <div class="tagline">полный контроль КБЖУ</div>
+        </header>
+
+        <section class="hero" id="hero">
+            <h1>Собери свой <span class="accent-text">идеальный</span> рацион на день</h1>
+            <p>Огромный каталог блюд на завтрак, обед, ужин и перекусы. Свободный выбор без ограничений — просто добавляйте любимые продукты и следите за балансом.</p>
+            <button class="btn" id="startBtn">Собрать рацион →</button>
+        </section>
+
+        <div class="constructor" id="constructor">
+            <div class="catalog-panel">
+                <div class="search-box">
+                    <span class="search-icon">🔍</span>
+                    <input type="text" class="search-input" placeholder="Поиск блюда..." id="searchInput">
+                </div>
+                <div class="category-tabs" id="categoryTabs">
+                    <button class="cat-tab active" data-cat="all">Все</button>
+                    <button class="cat-tab" data-cat="breakfast">Завтрак</button>
+                    <button class="cat-tab" data-cat="lunch">Обед</button>
+                    <button class="cat-tab" data-cat="dinner">Ужин</button>
+                    <button class="cat-tab" data-cat="snack">Перекус</button>
+                </div>
+                <div class="food-grid" id="foodGrid"></div>
+            </div>
+            <aside class="summary-panel">
+                <div class="summary-title">📊 Ваш рацион</div>
+                <div class="kcal-big" id="kcalDisplay">0</div>
+                <div class="kcal-label">килокалорий</div>
+                <div class="macro-item">
+                    <div class="macro-header"><span>Белки</span> <span id="protGrams">0 г</span></div>
+                    <div class="macro-bar"><div class="macro-fill protein" id="protBar"></div></div>
+                </div>
+                <div class="macro-item">
+                    <div class="macro-header"><span>Жиры</span> <span id="fatGrams">0 г</span></div>
+                    <div class="macro-bar"><div class="macro-fill fat" id="fatBar"></div></div>
+                </div>
+                <div class="macro-item">
+                    <div class="macro-header"><span>Углеводы</span> <span id="carbGrams">0 г</span></div>
+                    <div class="macro-bar"><div class="macro-fill carbs" id="carbBar"></div></div>
+                </div>
+                <div class="meal-list" id="mealList">
+                    <div class="meal-item" style="color:#aaa;">Добавьте блюда из каталога</div>
+                </div>
+                <button class="copy-btn" id="copyBtn">📋 Скопировать список</button>
+                <button class="clear-btn" id="clearBtn">✕ Очистить всё</button>
+            </aside>
+        </div>
+    </div>
+    <footer class="footer">© 2026 Рацион. Здоровое питание без компромиссов.</footer>
+
+    <script>
+        (function() {
+            // Кастомный курсор
+            const cursor = document.getElementById('cursor');
+            document.addEventListener('mousemove', e => cursor.style.transform = `translate(${e.clientX-5}px, ${e.clientY-5}px)`);
+            document.querySelectorAll('button, .food-card, .cat-tab, .btn, .meal-item-remove').forEach(el => {
+                el.addEventListener('mouseenter', () => cursor.classList.add('hover'));
+                el.addEventListener('mouseleave', () => cursor.classList.remove('hover'));
+            });
+
+            // Плавающие фигуры
+            const shapesContainer = document.getElementById('shapes');
+            for (let i=0; i<6; i++) {
+                const shape = document.createElement('div');
+                const type = Math.random();
+                if (type<0.33) shape.className='shape square';
+                else if (type<0.66) shape.className='shape circle';
+                else shape.className='shape triangle';
+                shape.style.left=Math.random()*90+'%';
+                shape.style.top=Math.random()*90+'%';
+                shape.style.animationDelay=Math.random()*10+'s';
+                shape.style.animationDuration=(Math.random()*12+12)+'s';
+                shapesContainer.appendChild(shape);
+            }
+
+            // Огромный каталог блюд
+            const FOOD_DB = [
+                // Завтрак
+                { id:1, name:'Овсяная каша на молоке', kcal:240, b:9, j:7, u:36, cat:'breakfast', icon:'🥣' },
+                { id:2, name:'Яичница из 2-х яиц', kcal:160, b:13, j:11, u:1, cat:'breakfast', icon:'🍳' },
+                { id:3, name:'Цельнозерновые тосты', kcal:140, b:5, j:1, u:28, cat:'breakfast', icon:'🍞' },
+                { id:4, name:'Сырники со сметаной', kcal:280, b:12, j:15, u:25, cat:'breakfast', icon:'🥞' },
+                { id:5, name:'Омлет с помидорами', kcal:190, b:14, j:12, u:3, cat:'breakfast', icon:'🍳' },
+                { id:6, name:'Гранола с йогуртом', kcal:220, b:6, j:8, u:32, cat:'breakfast', icon:'🥣' },
+                { id:7, name:'Рисовая каша на воде', kcal:150, b:3, j:0.5, u:33, cat:'breakfast', icon:'🍚' },
+                { id:8, name:'Панкейки с мёдом', kcal:310, b:8, j:10, u:48, cat:'breakfast', icon:'🥞' },
+                // Обед
+                { id:9, name:'Куриная грудка с гречкой', kcal:350, b:35, j:7, u:40, cat:'lunch', icon:'🍗' },
+                { id:10, name:'Борщ со сметаной', kcal:250, b:10, j:12, u:25, cat:'lunch', icon:'🍲' },
+                { id:11, name:'Салат Цезарь', kcal:320, b:22, j:18, u:12, cat:'lunch', icon:'🥗' },
+                { id:12, name:'Паста Болоньезе', kcal:380, b:18, j:14, u:48, cat:'lunch', icon:'🍝' },
+                { id:13, name:'Рыбный суп', kcal:180, b:16, j:5, u:12, cat:'lunch', icon:'🍜' },
+                { id:14, name:'Плов с говядиной', kcal:420, b:20, j:15, u:55, cat:'lunch', icon:'🍛' },
+                { id:15, name:'Стейк с овощами', kcal:400, b:38, j:22, u:5, cat:'lunch', icon:'🥩' },
+                { id:16, name:'Овощное рагу', kcal:180, b:5, j:3, u:30, cat:'lunch', icon:'🥘' },
+                // Ужин
+                { id:17, name:'Запеченная рыба', kcal:220, b:28, j:10, u:2, cat:'dinner', icon:'🐟' },
+                { id:18, name:'Омлет с овощами', kcal:200, b:15, j:12, u:5, cat:'dinner', icon:'🍳' },
+                { id:19, name:'Творожная запеканка', kcal:260, b:18, j:11, u:24, cat:'dinner', icon:'🍮' },
+                { id:20, name:'Греческий салат', kcal:190, b:5, j:14, u:8, cat:'dinner', icon:'🥗' },
+                { id:21, name:'Куриные котлеты', kcal:230, b:25, j:13, u:6, cat:'dinner', icon:'🍗' },
+                { id:22, name:'Суп-пюре из тыквы', kcal:150, b:4, j:5, u:22, cat:'dinner', icon:'🍲' },
+                // Перекусы
+                { id:23, name:'Яблоко', kcal:80, b:0.5, j:0.2, u:20, cat:'snack', icon:'🍎' },
+                { id:24, name:'Банан', kcal:105, b:1.3, j:0.4, u:27, cat:'snack', icon:'🍌' },
+                { id:25, name:'Протеиновый батончик', kcal:180, b:15, j:6, u:18, cat:'snack', icon:'🍫' },
+                { id:26, name:'Грецкие орехи (30г)', kcal:200, b:4, j:20, u:4, cat:'snack', icon:'🥜' },
+                { id:27, name:'Йогурт без добавок', kcal:120, b:8, j:3, u:15, cat:'snack', icon:'🥛' },
+                { id:28, name:'Творог 5%', kcal:160, b:18, j:5, u:3, cat:'snack', icon:'🧀' },
+                { id:29, name:'Смузи ягодный', kcal:140, b:2, j:1, u:30, cat:'snack', icon:'🥤' },
+                { id:30, name:'Бутерброд с авокадо', kcal:190, b:4, j:10, u:22, cat:'snack', icon:'🥪' },
+                { id:31, name:'Морковные палочки', kcal:45, b:1, j:0, u:10, cat:'snack', icon:'🥕' },
+                { id:32, name:'Горький шоколад (20г)', kcal:110, b:2, j:8, u:9, cat:'snack', icon:'🍫' }
+            ];
+
+            // Состояние
+            let currentCat = 'all';
+            let searchQuery = '';
+            let mealItems = []; // массив выбранных блюд (объекты из БД)
+
+            // DOM
+            const hero = document.getElementById('hero');
+            const constructor = document.getElementById('constructor');
+            const startBtn = document.getElementById('startBtn');
+            const foodGrid = document.getElementById('foodGrid');
+            const searchInput = document.getElementById('searchInput');
+            const categoryTabs = document.getElementById('categoryTabs');
+            const kcalDisplay = document.getElementById('kcalDisplay');
+            const protGrams = document.getElementById('protGrams');
+            const fatGrams = document.getElementById('fatGrams');
+            const carbGrams = document.getElementById('carbGrams');
+            const protBar = document.getElementById('protBar');
+            const fatBar = document.getElementById('fatBar');
+            const carbBar = document.getElementById('carbBar');
+            const mealList = document.getElementById('mealList');
+            const copyBtn = document.getElementById('copyBtn');
+            const clearBtn = document.getElementById('clearBtn');
+
+            function startConstructor() {
+                hero.style.display = 'none';
+                constructor.classList.add('active');
+                renderCatalog();
+            }
+
+            function filterFood() {
+                return FOOD_DB.filter(f => {
+                    const matchCat = currentCat === 'all' || f.cat === currentCat;
+                    const matchSearch = f.name.toLowerCase().includes(searchQuery.toLowerCase());
+                    return matchCat && matchSearch;
+                });
+            }
+
+            function renderCatalog() {
+                const filtered = filterFood();
+                foodGrid.innerHTML = '';
+                filtered.forEach(food => {
+                    const card = document.createElement('div');
+                    card.className = 'food-card';
+                    card.dataset.id = food.id;
+                    // подсветка, если блюдо есть в текущем приёме пищи (хотя бы один раз)
+                    if (mealItems.some(m => m.id === food.id)) card.classList.add('in-meal');
+                    card.innerHTML = `
+                        <div class="icon">${food.icon}</div>
+                        <div class="food-name">${food.name}</div>
+                        <div class="food-kcal">${food.kcal} ккал</div>
+                        <div class="add-indicator"></div>
+                    `;
+                    card.addEventListener('click', () => addFoodToMeal(food));
+                    foodGrid.appendChild(card);
+                });
+            }
+
+            function addFoodToMeal(food) {
+                mealItems.push({...food}); // копия объекта
+                updateSummary();
+                renderCatalog(); // обновить индикаторы на карточках
+            }
+
+            function removeFoodFromMeal(index) {
+                mealItems.splice(index, 1);
+                updateSummary();
+                renderCatalog();
+            }
+
+            function updateSummary() {
+                const total = mealItems.reduce((acc, f) => {
+                    acc.kcal += f.kcal;
+                    acc.b += f.b;
+                    acc.j += f.j;
+                    acc.u += f.u;
+                    return acc;
+                }, {kcal:0, b:0, j:0, u:0});
+
+                animateNumber(kcalDisplay, total.kcal);
+                protGrams.textContent = `${total.b.toFixed(1)} г`;
+                fatGrams.textContent = `${total.j.toFixed(1)} г`;
+                carbGrams.textContent = `${total.u.toFixed(1)} г`;
+
+                const maxMacro = Math.max(total.b, total.j, total.u, 30);
+                protBar.style.width = `${(total.b / maxMacro) * 100}%`;
+                fatBar.style.width = `${(total.j / maxMacro) * 100}%`;
+                carbBar.style.width = `${(total.u / maxMacro) * 100}%`;
+
+                // Список блюд
+                mealList.innerHTML = '';
+                if (mealItems.length === 0) {
+                    mealList.innerHTML = '<div class="meal-item" style="color:#aaa;">Добавьте блюда из каталога</div>';
+                } else {
+                    mealItems.forEach((item, index) => {
+                        const div = document.createElement('div');
+                        div.className = 'meal-item';
+                        div.innerHTML = `
+                            <span class="meal-item-name">${item.icon} ${item.name} (${item.kcal} ккал)</span>
+                            <button class="meal-item-remove" data-index="${index}">✕</button>
+                        `;
+                        mealList.appendChild(div);
+                    });
+                    // Обработчики удаления
+                    document.querySelectorAll('.meal-item-remove').forEach(btn => {
+                        btn.addEventListener('click', (e) => {
+                            const idx = parseInt(e.target.dataset.index);
+                            removeFoodFromMeal(idx);
+                        });
+                    });
+                }
+            }
+
+            function animateNumber(element, target) {
+                const start = parseInt(element.textContent) || 0;
+                const duration = 400;
+                const startTime = performance.now();
+                function update(now) {
+                    const progress = Math.min((now - startTime) / duration, 1);
+                    const current = Math.floor(start + (target - start) * progress);
+                    element.textContent = current;
+                    if (progress < 1) requestAnimationFrame(update);
+                }
+                requestAnimationFrame(update);
+            }
+
+            // Обработчики событий
+            startBtn.addEventListener('click', startConstructor);
+
+            searchInput.addEventListener('input', (e) => {
+                searchQuery = e.target.value;
+                renderCatalog();
+            });
+
+            categoryTabs.addEventListener('click', (e) => {
+                if (e.target.classList.contains('cat-tab')) {
+                    document.querySelectorAll('.cat-tab').forEach(t => t.classList.remove('active'));
+                    e.target.classList.add('active');
+                    currentCat = e.target.dataset.cat;
+                    renderCatalog();
+                }
+            });
+
+            copyBtn.addEventListener('click', () => {
+                const list = mealItems.map(f => f.name).join('\n• ');
+                const text = mealItems.length ? 'Список блюд на день:\n• ' + list : 'Список пуст';
+                navigator.clipboard.writeText(text).then(() => {
+                    copyBtn.textContent = '✓ Скопировано!';
+                    setTimeout(() => copyBtn.textContent = '📋 Скопировать список', 2000);
+                });
+            });
+
+            clearBtn.addEventListener('click', () => {
+                mealItems = [];
+                updateSummary();
+                renderCatalog();
+            });
+
+            // Анимация появления
+            const observer = new IntersectionObserver((entries) => {
+                entries.forEach(entry => {
+                    if (entry.isIntersecting) {
+                        entry.target.style.opacity = 1;
+                        entry.target.style.transform = 'translateY(0)';
+                    }
+                });
+            }, { threshold: 0.1 });
+            document.querySelectorAll('.hero, .constructor').forEach(el => {
+                el.style.opacity = 0;
+                el.style.transform = 'translateY(20px)';
+                el.style.transition = 'opacity 0.8s ease, transform 0.8s ease';
+                observer.observe(el);
+            });
+            document.getElementById('hero').style.opacity = 1;
+            document.getElementById('hero').style.transform = 'translateY(0)';
+        })();
+    </script>
+</body>
+</html>
+```
